@@ -1,0 +1,8 @@
+{
+  "name": "FacetAI",
+  "description": "When Jewelry Meets AI\n",
+  "requestFramePermissions": [
+    "microphone",
+    "camera"
+  ]
+}

@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html class="antialiased">
+  <head>
+    <title>FacetAI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              brand: '#8700e2',
+            }
+          }
+        }
+      }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;1,600&family=Permanent+Marker&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="index.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "@google/genai": "https://esm.sh/@google/genai@^1.4.0",
+          "react": "https://esm.sh/react@18.2.0",
+          "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+          "framer-motion": "https://esm.sh/framer-motion@10.16.4?deps=react@18.2.0,react-dom@18.2.0"
+        }
+      }
+    </script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script>
+      // Theme Initialization
+      if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+
+      function toggleTheme() {
+        if (document.documentElement.classList.contains('dark')) {
+          document.documentElement.classList.remove('dark');
+          localStorage.theme = 'light';
+        } else {
+          document.documentElement.classList.add('dark');
+          localStorage.theme = 'dark';
+        }
+      }
+    </script>
+  <link rel="stylesheet" href="/index.css">
+</head>
+  <body class="bg-gray-50 dark:bg-[#121212] font-['Inter'] text-gray-900 dark:text-gray-200 h-screen overflow-hidden flex flex-col transition-colors duration-300">
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[150] flex flex-col gap-2 pointer-events-none"></div>
+
+    <div id="app-root" class="flex-1 flex flex-col h-full relative z-10">
+      <!-- Header -->
+      <header class="bg-white dark:bg-[#1E1E1E] border-b border-gray-200 dark:border-[#333] px-4 py-3 flex items-center justify-between shadow-md z-30 transition-colors duration-300 flex-shrink-0">
+        <div class="flex items-center gap-3">
+          <!-- Sidebar Toggle (Mobile/Desktop) -->
+          <button id="sidebar-toggle" class="p-2 -ml-2 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-400 focus:outline-none" aria-label="Toggle Sidebar">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+
+          <!-- FacetAI Logo -->
+          <div class="flex items-center gap-3">
+             <svg width="36" height="36" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="text-[#8700e2]">
+                <path d="M12 22L3.5 17V7L6 5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M18 5.5L20.5 7V17L12 22" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M9 3.5L12 1.5L15 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+             </svg>
+             <div class="hidden sm:block">
+                <div class="flex items-start">
+                   <span class="text-xl font-['Inter'] font-bold text-gray-900 dark:text-white tracking-tight leading-none transition-colors">Facet</span>
+                   <span class="text-xs font-['Inter'] font-bold text-gray-900 dark:text-white ml-0.5 leading-none mt-0.5 transition-colors">AI</span>
+                </div>
+                <p id="app-slogan" class="text-[9px] text-gray-500 dark:text-gray-400 font-medium tracking-wide transition-colors">When Jewelry Meets AI</p>
+             </div>
+          </div>
+        </div>
+        
+        <div class="flex items-center gap-2 sm:gap-4">
+          <div id="status" class="text-xs text-yellow-600 dark:text-yellow-500 font-medium hidden sm:block"></div>
+          
+          <!-- Share Button -->
+          <button id="share-button" class="flex items-center gap-2 px-3 py-1.5 bg-gray-100 dark:bg-[#333] hover:bg-gray-200 dark:hover:bg-[#444] rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 transition-colors" title="Share Thread">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+            </svg>
+            <span class="hidden sm:inline">Share</span>
+          </button>
+
+          <!-- New Chat Button -->
+          <button id="new-chat-button" class="flex items-center gap-2 px-3 py-1.5 bg-gray-100 dark:bg-[#333] hover:bg-gray-200 dark:hover:bg-[#444] rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+            </svg>
+            <span id="new-chat-text" class="hidden sm:inline">New Chat</span>
+          </button>
+
+          <!-- Language Select -->
+          <select id="language-select" class="bg-gray-100 dark:bg-[#333] text-gray-700 dark:text-gray-300 text-xs sm:text-sm rounded-lg px-2 py-1.5 focus:outline-none border-none cursor-pointer hover:bg-gray-200 dark:hover:bg-[#444] transition-colors">
+            <option value="English">English</option>
+            <option value="Spanish">Español</option>
+            <option value="French">Français</option>
+            <option value="German">Deutsch</option>
+            <option value="Chinese">中文</option>
+            <option value="Japanese">日本語</option>
+            <option value="Hindi">हिन्दी</option>
+            <option value="Portuguese">Português</option>
+            <option value="Arabic">العربية</option>
+            <option value="Russian">Русский</option>
+          </select>
+
+          <!-- Theme Toggle Button -->
+          <button id="theme-toggle" onclick="toggleTheme()" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-400 transition-colors" title="Toggle Theme">
+            <!-- Sun Icon (Hidden in Dark) -->
+            <svg class="w-5 h-5 dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+            </svg>
+            <!-- Moon Icon (Hidden in Light) -->
+            <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+            </svg>
+          </button>
+          
+          <!-- User Profile Menu -->
+          <div class="relative">
+             <button id="user-menu-btn" class="hidden flex items-center gap-2 p-1 pl-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors focus:outline-none">
+                <span id="user-name-display" class="text-sm font-medium text-gray-700 dark:text-gray-200 hidden sm:block"></span>
+                <div class="w-8 h-8 rounded-full bg-[#8700e2] text-white flex items-center justify-center font-bold text-sm" id="user-avatar">
+                   <!-- Initials -->
+                </div>
+             </button>
+             
+             <!-- Dropdown -->
+             <div id="user-dropdown" class="hidden absolute right-0 mt-2 w-48 bg-white dark:bg-[#2A2A2A] rounded-lg shadow-xl border border-gray-200 dark:border-[#444] overflow-hidden z-50">
+                 <button id="admin-panel-btn" class="hidden w-full text-left px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-[#333] border-b border-gray-100 dark:border-[#333] flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    </svg>
+                    Admin Panel
+                 </button>
+                 <button id="logout-btn-menu" class="w-full text-left px-4 py-2.5 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/10 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                    </svg>
+                    Sign Out
+                 </button>
+             </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Layout -->
+      <div class="flex flex-1 overflow-hidden relative">
+        
+        <!-- Sidebar -->
+        <aside id="sidebar" class="bg-gray-50 dark:bg-[#161616] border-r border-gray-200 dark:border-[#333] transition-all duration-300 absolute md:relative z-20 h-full transform -translate-x-full md:translate-x-0 w-80 md:w-80">
+          <!-- Inner wrapper with fixed width to prevent content squashing during collapse -->
+          <div class="w-80 h-full flex flex-col min-w-[20rem]">
+            <div class="p-4 border-b border-gray-200 dark:border-[#333]">
+               <h2 id="sidebar-title" class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Your Designs</h2>
+            </div>
+            <div id="thread-list" class="flex-1 overflow-y-auto p-2 space-y-1">
+               <!-- Threads injected here -->
+            </div>
+          </div>
+        </aside>
+
+        <!-- Sidebar Overlay for Mobile -->
+        <div id="sidebar-overlay" class="fixed inset-0 bg-black/50 z-10 hidden md:hidden"></div>
+
+        <!-- Chat Area -->
+        <main class="flex-1 flex flex-col min-w-0 bg-gray-50 dark:bg-[#121212] transition-colors relative">
+          <!-- Chat Messages -->
+          <div id="chat-container" class="flex-1 overflow-y-auto p-4 space-y-6 scroll-smooth">
+            <!-- Messages injected here -->
+          </div>
+
+          <!-- Input Area -->
+          <div class="bg-white dark:bg-[#1E1E1E] border-t border-gray-200 dark:border-[#333] p-4 transition-colors z-20">
+            <div class="max-w-4xl mx-auto relative flex items-end gap-2 bg-gray-100 dark:bg-[#2A2A2A] rounded-xl p-2 border border-gray-300 dark:border-[#444] focus-within:border-[#8700e2] dark:focus-within:border-[#8700e2] transition-colors">
+              
+              <input type="file" id="image-upload" accept="image/*" class="hidden" multiple />
+              <button id="upload-btn" class="p-2 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors rounded-lg hover:bg-gray-200 dark:hover:bg-[#333]" title="Upload reference image">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+              </button>
+
+              <div class="flex-1 relative">
+                 <!-- Image Preview -->
+                 <div id="preview-container" class="hidden absolute bottom-full left-0 mb-2 p-2 bg-gray-100 dark:bg-[#333] rounded-lg border border-gray-300 dark:border-[#555] shadow-lg flex items-start gap-2 overflow-x-auto max-w-full">
+                     <!-- Dynamic previews go here -->
+                 </div>
+
+                 <!-- Hidden Utility Elements for logic references -->
+                 <div class="hidden">
+                    <img id="image-preview" />
+                    <button id="edit-image-btn"></button>
+                    <button id="clear-image"></button>
+                 </div>
+                 
+                 <!-- Audio Preview -->
+                 <div id="audio-preview-container" class="hidden absolute bottom-full left-0 mb-2 p-2 bg-gray-100 dark:bg-[#333] rounded-lg border border-gray-300 dark:border-[#555] shadow-lg flex items-center gap-2">
+                    <audio id="audio-player" controls class="h-8 w-48"></audio>
+                    <button id="clear-audio" class="bg-red-500 text-white rounded-full p-1 hover:bg-red-600">
+                      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
+                      </svg>
+                    </button>
+                 </div>
+
+                 <textarea
+                  id="prompt-input"
+                  rows="1"
+                  class="w-full bg-transparent text-gray-900 dark:text-white placeholder-gray-500 px-2 py-2.5 focus:outline-none resize-none max-h-32"
+                  placeholder="Describe your jewelry idea..."
+                ></textarea>
+              </div>
+
+              <!-- Mic Button -->
+              <button id="mic-button" class="p-2 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors rounded-lg hover:bg-gray-200 dark:hover:bg-[#333]" title="Record message">
+                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+                 </svg>
+              </button>
+
+              <button
+                id="send-button"
+                class="p-2 bg-[#8700e2] text-white rounded-lg hover:bg-[#7000bd] transition-all font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 transform rotate-90" viewBox="0 0 20 20" fill="currentColor">
+                  <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </main>
+      </div>
+
+      <!-- Upload Loading Overlay -->
+      <div id="upload-loading-overlay" class="fixed inset-0 bg-black/80 z-[200] hidden flex flex-col items-center justify-center backdrop-blur-sm transition-opacity duration-300">
+         <div class="bg-white dark:bg-[#1E1E1E] p-8 rounded-2xl shadow-2xl flex flex-col items-center gap-6 max-w-sm w-full border border-gray-200 dark:border-[#333] transform scale-100 transition-transform">
+            <!-- Spinner / Icon -->
+            <div class="relative w-16 h-16">
+               <div class="absolute inset-0 border-4 border-gray-200 dark:border-[#333] rounded-full"></div>
+               <div class="absolute inset-0 border-4 border-[#8700e2] rounded-full border-t-transparent animate-spin"></div>
+            </div>
+            
+            <div class="text-center">
+                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-1">Processing Images</h3>
+                <p class="text-sm text-gray-500 dark:text-gray-400">Please wait while we prepare your design assets...</p>
+            </div>
+
+            <div class="w-full bg-gray-100 dark:bg-[#333] rounded-full h-3 overflow-hidden">
+               <div id="upload-progress-bar" class="bg-[#8700e2] h-full rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
+            </div>
+            
+            <div id="upload-progress-text" class="text-xs font-mono text-[#8700e2] font-bold">0%</div>
+         </div>
+      </div>
+
+      <!-- Login Modal -->
+      <div id="auth-modal" class="fixed inset-0 bg-black/95 z-[100] flex items-center justify-center p-4">
+          <div class="bg-white dark:bg-[#1E1E1E] rounded-2xl w-full max-w-md p-8 shadow-2xl border border-gray-200 dark:border-[#333] relative overflow-hidden">
+             
+             <!-- Decorative Background Element -->
+             <div class="absolute top-0 left-0 w-full h-2 bg-[#8700e2]"></div>
+             
+             <div class="text-center mb-6">
+                <h1 class="text-3xl font-bold font-display text-gray-900 dark:text-white mb-2">Facet<span class="text-[#8700e2]">AI</span></h1>
+                <p class="text-gray-500 dark:text-gray-400 text-sm">Sign in to access your jewelry designs</p>
+             </div>
+
+             <!-- Error Message -->
+             <div id="auth-error" class="hidden mb-4 p-3 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 text-sm rounded-lg text-center"></div>
+
+             <!-- Forms Container -->
+             <div id="auth-forms">
+                <!-- Login Form -->
+                <form id="login-form" class="space-y-4">
+                   <div>
+                      <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Username</label>
+                      <input type="text" id="login-username" class="w-full bg-gray-50 dark:bg-[#2A2A2A] border border-gray-300 dark:border-[#444] rounded-lg px-3 py-2 text-gray-900 dark:text-white focus:outline-none focus:border-[#8700e2] transition-colors" placeholder="Enter your username" required>
+                   </div>
+                   <div>
+                      <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Password</label>
+                      <input type="password" id="login-password" class="w-full bg-gray-50 dark:bg-[#2A2A2A] border border-gray-300 dark:border-[#444] rounded-lg px-3 py-2 text-gray-900 dark:text-white focus:outline-none focus:border-[#8700e2] transition-colors" placeholder="••••••••" required>
+                   </div>
+                   
+                   <button type="submit" class="w-full bg-[#8700e2] text-white py-2.5 rounded-lg font-medium hover:bg-[#7000bd] transition-colors shadow-lg shadow-purple-500/20">Sign In</button>
+                   
+                   <div class="flex items-center gap-3 my-4">
+                      <div class="h-px bg-gray-200 dark:bg-[#333] flex-1"></div>
+                      <span class="text-xs text-gray-400 dark:text-gray-500">Or continue with</span>
+                      <div class="h-px bg-gray-200 dark:bg-[#333] flex-1"></div>
+                   </div>
+
+                   <!-- Google Sign-In (Simulated) -->
+                   <button type="button" id="google-login-btn" class="w-full bg-white dark:bg-[#2A2A2A] text-gray-700 dark:text-white py-2.5 rounded-lg font-medium border border-gray-300 dark:border-[#444] hover:bg-gray-50 dark:hover:bg-[#333] transition-colors flex items-center justify-center gap-2">
+                      <svg class="w-5 h-5" viewBox="0 0 24 24">
+                        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+                        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                        <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+                        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                      </svg>
+                      Sign in with Google
+                   </button>
+                </form>
+
+                <!-- Register Form (Hidden initially) -->
+                <form id="register-form" class="space-y-4 hidden">
+                   <div>
+                      <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Choose Username</label>
+                      <input type="text" id="reg-username" class="w-full bg-gray-50 dark:bg-[#2A2A2A] border border-gray-300 dark:border-[#444] rounded-lg px-3 py-2 text-gray-900 dark:text-white focus:outline-none focus:border-[#8700e2] transition-colors" placeholder="username" required>
+                   </div>
+                   <div>
+                      <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Full Name</label>
+                      <input type="text" id="reg-fullname" class="w-full bg-gray-50 dark:bg-[#2A2A2A] border border-gray-300 dark:border-[#444] rounded-lg px-3 py-2 text-gray-900 dark:text-white focus:outline-none focus:border-[#8700e2] transition-colors" placeholder="John Doe" required>
+                   </div>
+                   <div>
+                      <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Password</label>
+                      <input type="password" id="reg-password" class="w-full bg-gray-50 dark:bg-[#2A2A2A] border border-gray-300 dark:border-[#444] rounded-lg px-3 py-2 text-gray-900 dark:text-white focus:outline-none focus:border-[#8700e2] transition-colors" placeholder="••••••••" required>
+                   </div>
+                   <button type="submit" class="w-full bg-[#8700e2] text-white py-2.5 rounded-lg font-medium hover:bg-[#7000bd] transition-colors shadow-lg shadow-purple-500/20">Create Account</button>
+                </form>
+             </div>
+
+             <!-- Toggle Login/Register -->
+             <div class="mt-6 text-center text-sm text-gray-600 dark:text-gray-400">
+                <span id="auth-switch-text">Don't have an account?</span>
+                <button id="auth-switch-btn" class="text-[#8700e2] font-semibold hover:underline ml-1">Sign Up</button>
+             </div>
+          </div>
+      </div>
+
+      <!-- Share Modal -->
+      <div id="share-modal" class="fixed inset-0 bg-black/90 z-[120] hidden flex flex-col items-center justify-center p-4">
+        <div class="bg-white dark:bg-[#1E1E1E] rounded-2xl w-full max-w-sm p-6 shadow-2xl border border-gray-200 dark:border-[#333]">
+           <div class="flex justify-between items-center mb-6 border-b border-gray-100 dark:border-[#333] pb-4">
+              <h3 class="text-lg font-bold text-gray-900 dark:text-white">Share Thread</h3>
+              <button id="close-share-btn" class="text-gray-500 hover:text-gray-900 dark:hover:text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+           </div>
+           
+           <div class="space-y-3">
+              <button id="share-copy-text" class="w-full flex items-center gap-3 p-3 rounded-lg bg-gray-50 dark:bg-[#2A2A2A] hover:bg-gray-100 dark:hover:bg-[#333] transition-colors text-left group">
+                 <div class="bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 p-2 rounded-lg group-hover:scale-110 transition-transform">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                    </svg>
+                 </div>
+                 <div>
+                    <div class="font-medium text-gray-900 dark:text-white text-sm">Copy Transcript</div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400">Copy conversation to clipboard</div>
+                 </div>
+              </button>
+
+              <button id="share-download-html" class="w-full flex items-center gap-3 p-3 rounded-lg bg-gray-50 dark:bg-[#2A2A2A] hover:bg-gray-100 dark:hover:bg-[#333] transition-colors text-left group">
+                 <div class="bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 p-2 rounded-lg group-hover:scale-110 transition-transform">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                 </div>
+                 <div>
+                    <div class="font-medium text-gray-900 dark:text-white text-sm">Download Chat</div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400">Save as HTML file</div>
+                 </div>
+              </button>
+
+              <button id="share-email-action" class="w-full flex items-center gap-3 p-3 rounded-lg bg-gray-50 dark:bg-[#2A2A2A] hover:bg-gray-100 dark:hover:bg-[#333] transition-colors text-left group">
+                 <div class="bg-[#8700e2]/10 text-[#8700e2] p-2 rounded-lg group-hover:scale-110 transition-transform">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                    </svg>
+                 </div>
+                 <div>
+                    <div class="font-medium text-gray-900 dark:text-white text-sm">Email Design</div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400">Send proposal via email</div>
+                 </div>
+              </button>
+           </div>
+        </div>
+      </div>
+
+      <!-- Admin Modal -->
+      <div id="admin-modal" class="fixed inset-0 bg-black/90 z-[110] hidden flex flex-col items-center justify-center p-4">
+        <div class="bg-white dark:bg-[#1E1E1E] rounded-xl w-full max-w-5xl h-[80vh] shadow-2xl border border-gray-200 dark:border-[#333] flex flex-col overflow-hidden">
+           <div class="p-6 border-b border-gray-200 dark:border-[#333] flex justify-between items-center bg-gray-50 dark:bg-[#252525]">
+              <div>
+                 <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Admin Dashboard</h2>
+                 <p class="text-sm text-gray-500 dark:text-gray-400">User Activity & Token Usage</p>
+              </div>
+              <button id="close-admin-btn" class="text-gray-500 hover:text-gray-900 dark:hover:text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+           </div>
+           
+           <div class="flex-1 overflow-auto p-0">
+              <table class="w-full text-left border-collapse">
+                 <thead class="bg-gray-100 dark:bg-[#333] sticky top-0">
+                    <tr>
+                       <th class="p-4 text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase">User</th>
+                       <th class="p-4 text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase">Registered</th>
+                       <th class="p-4 text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase">Total Tokens Used</th>
+                       <th class="p-4 text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase">Last Active</th>
+                    </tr>
+                 </thead>
+                 <tbody id="admin-user-list" class="divide-y divide-gray-200 dark:divide-[#333]">
+                    <!-- Admin rows injected here -->
+                 </tbody>
+              </table>
+           </div>
+        </div>
+      </div>
+
+      <!-- Image Editor Modal -->
+      <div id="image-editor-modal" class="fixed inset-0 bg-black/90 z-50 hidden flex flex-col items-center justify-center p-4">
+        <div class="bg-[#1E1E1E] border border-[#333] rounded-xl overflow-hidden shadow-2xl max-w-4xl w-full flex flex-col max-h-[90vh]">
+          <!-- Toolbar -->
+          <div class="flex items-center justify-between p-4 border-b border-[#333]">
+             <div class="flex items-center gap-4">
+                 <h3 class="text-white font-medium">Edit Image</h3>
+                 <input type="text" id="editor-image-name" class="bg-[#333] border border-[#444] text-white text-sm rounded px-2 py-1 focus:outline-none focus:border-[#8700e2] placeholder-gray-500 w-32" placeholder="Image Name" />
+                 
+                 <!-- Mode Toggle -->
+                 <div class="flex bg-[#333] rounded-lg p-1 gap-1" id="editor-tools">
+                    <button id="tool-crop" class="px-3 py-1 text-xs rounded font-medium bg-[#8700e2] text-white transition-colors tool-btn active">Crop</button>
+                    <button id="tool-brush" class="px-3 py-1 text-xs rounded font-medium text-gray-400 hover:text-white transition-colors tool-btn">Paint</button>
+                 </div>
+                 
+                 <!-- Color Palette (Hidden by default) -->
+                 <div id="editor-colors" class="hidden flex items-center gap-4 border-l border-[#444] pl-4">
+                    <div class="flex items-center gap-2">
+                      <button data-color="#ffffff" class="w-5 h-5 rounded-full bg-white border border-gray-300 hover:scale-110 transition-transform color-swatch"></button>
+                      <button data-color="#000000" class="w-5 h-5 rounded-full bg-black border border-gray-600 hover:scale-110 transition-transform color-swatch"></button>
+                      <button data-color="#ef4444" class="w-5 h-5 rounded-full bg-red-500 border border-transparent hover:scale-110 transition-transform color-swatch"></button>
+                      <button data-color="#22c55e" class="w-5 h-5 rounded-full bg-green-500 border border-transparent hover:scale-110 transition-transform color-swatch"></button>
+                      <button data-color="#3b82f6" class="w-5 h-5 rounded-full bg-blue-500 border border-transparent hover:scale-110 transition-transform color-swatch"></button>
+                    </div>
+                    
+                    <div class="flex items-center gap-2">
+                       <span class="text-xs text-gray-400">Size:</span>
+                       <input type="range" id="editor-brush-size" min="1" max="50" value="20" class="w-20 accent-[#8700e2] h-1 bg-[#444] rounded-lg appearance-none cursor-pointer" />
+                    </div>
+                 </div>
+
+                 <!-- Undo/Redo Buttons -->
+                 <div class="flex items-center gap-2 border-l border-[#444] pl-4 ml-4">
+                    <button id="editor-undo" class="text-gray-300 hover:text-white px-2 py-1 rounded bg-[#333] hover:bg-[#444] text-xs disabled:opacity-30 disabled:cursor-not-allowed" title="Undo">
+                       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+                    </button>
+                    <button id="editor-redo" class="text-gray-300 hover:text-white px-2 py-1 rounded bg-[#333] hover:bg-[#444] text-xs disabled:opacity-30 disabled:cursor-not-allowed" title="Redo">
+                       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/></svg>
+                    </button>
+                 </div>
+             </div>
+             
+             <div class="flex items-center gap-2">
+                <button id="editor-rotate" class="text-gray-300 hover:text-white px-3 py-1.5 rounded bg-[#333] hover:bg-[#444] text-sm">
+                   Rotate 90°
+                </button>
+                <button id="editor-bw" class="text-gray-300 hover:text-white px-3 py-1.5 rounded bg-[#333] hover:bg-[#444] text-sm">
+                   B&W
+                </button>
+                <button id="editor-reset" class="text-gray-300 hover:text-white px-3 py-1.5 rounded bg-[#333] hover:bg-[#444] text-sm">
+                   Reset
+                </button>
+             </div>
+          </div>
+          
+          <!-- Canvas Area -->
+          <div class="flex-1 overflow-auto bg-black flex items-center justify-center relative p-4 cursor-crosshair" id="editor-canvas-container">
+             <canvas id="editor-canvas" class="max-w-full max-h-full"></canvas>
+          </div>
+
+          <!-- Footer -->
+          <div class="p-4 border-t border-[#333] flex justify-end gap-3">
+             <button id="editor-cancel" class="px-4 py-2 text-gray-300 hover:text-white hover:bg-[#333] rounded transition-colors">
+               Cancel
+             </button>
+             <button id="editor-save" class="px-4 py-2 bg-[#8700e2] text-white hover:bg-[#7000bd] rounded font-medium transition-colors">
+               Save Changes
+             </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- AR Modal -->
+      <div id="ar-modal" class="fixed inset-0 bg-black z-[70] hidden flex flex-col overflow-hidden">
+         <!-- AR Camera Area -->
+         <div class="relative flex-1 bg-black flex items-center justify-center overflow-hidden touch-none" id="ar-container">
+             <video id="ar-video" autoplay playsinline muted class="absolute w-full h-full object-cover"></video>
+             
+             <!-- Instruction Overlay -->
+             <div id="ar-instruction" class="absolute top-10 left-0 right-0 text-center pointer-events-none z-10 px-4">
+                <span class="bg-black/60 text-white px-4 py-2 rounded-full text-sm font-medium backdrop-blur-sm">
+                  Position your hand/neck/ear, then tap the button to capture
+                </span>
+             </div>
+
+             <!-- Close Button -->
+             <button id="ar-close" class="absolute top-4 right-4 bg-black/50 text-white p-2 rounded-full hover:bg-black/70 z-30">
+               <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+               </svg>
+             </button>
+             
+             <!-- Shutter Button -->
+             <button id="ar-capture-btn" class="absolute bottom-24 left-1/2 transform -translate-x-1/2 w-20 h-20 rounded-full border-4 border-white bg-transparent flex items-center justify-center hover:bg-white/10 active:scale-95 transition-all z-20">
+                <div class="w-16 h-16 rounded-full bg-white"></div>
+             </button>
+         </div>
+      </div>
+
+      <!-- Zoom Modal -->
+      <div id="zoom-modal" class="fixed inset-0 bg-black/95 z-[80] hidden flex items-center justify-center transition-opacity duration-300 opacity-0">
+          <div class="absolute top-4 right-4 flex items-center gap-2">
+            <button id="download-zoom" class="text-white p-2 hover:bg-white/10 rounded-full" title="Download Image">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+            </button>
+            <button id="close-zoom" class="text-white p-2 hover:bg-white/10 rounded-full" title="Close">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <img id="zoom-image" class="max-w-[95%] max-h-[95vh] object-contain shadow-2xl rounded-sm" />
+      </div>
+
+      <!-- Email Modal (Hidden) -->
+      <div id="email-modal" class="fixed inset-0 bg-black/80 z-[100] hidden flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-[#1E1E1E] rounded-xl w-full max-w-lg p-6 shadow-2xl border border-gray-200 dark:border-[#333]">
+           <div class="flex justify-between items-center mb-4">
+              <h3 id="email-title-text" class="text-lg font-bold text-gray-900 dark:text-white">Share Design</h3>
+              <button id="close-email-btn" class="text-gray-500 hover:text-gray-900 dark:hover:text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+           </div>
+           
+           <form id="email-form" class="space-y-4">
+              <div>
+                 <label id="email-recipient-label" class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Recipient Email</label>
+                 <input type="email" id="email-recipient" class="w-full bg-gray-50 dark:bg-[#2A2A2A] border border-gray-300 dark:border-[#444] rounded-lg px-3 py-2 text-gray-900 dark:text-white focus:outline-none focus:border-[#8700e2] transition-colors" placeholder="friend@example.com" required>
+              </div>
+              
+              <div>
+                 <label id="email-subject-label" class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Subject</label>
+                 <input type="text" id="email-subject" class="w-full bg-gray-50 dark:bg-[#2A2A2A] border border-gray-300 dark:border-[#444] rounded-lg px-3 py-2 text-gray-900 dark:text-white focus:outline-none focus:border-[#8700e2] transition-colors" placeholder="Check out this design">
+              </div>
+              
+              <div>
+                 <label id="email-message-label" class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Message</label>
+                 <textarea id="email-message" rows="4" class="w-full bg-gray-50 dark:bg-[#2A2A2A] border border-gray-300 dark:border-[#444] rounded-lg px-3 py-2 text-gray-900 dark:text-white focus:outline-none focus:border-[#8700e2] transition-colors resize-none"></textarea>
+              </div>
+
+              <!-- Attachment Preview -->
+              <div id="email-attachment-container" class="hidden">
+                  <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Attachment</label>
+                  <div class="relative w-20 h-20 rounded-lg overflow-hidden border border-gray-200 dark:border-[#444]">
+                      <img id="email-attachment-preview" class="w-full h-full object-cover">
+                  </div>
+              </div>
+              
+              <button id="submit-email-btn" type="submit" class="w-full bg-[#8700e2] text-white py-2.5 rounded-lg font-medium hover:bg-[#7000bd] transition-colors flex items-center justify-center gap-2">
+                 <span id="send-email-text">Send Email</span>
+              </button>
+           </form>
+        </div>
+      </div>
+
+    </div>
+    
+    <script type="text/babel" src="index.tsx"></script>
+  <script type="module" src="/index.tsx"></script>
+</body>
+</html>
