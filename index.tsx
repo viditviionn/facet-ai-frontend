@@ -1627,7 +1627,7 @@ document.addEventListener('click', (e) => {
 });
 
 
-//   This is chat api code 
+//   This is chat api code  ====================================================
 
 const CHAT_URL = "http://192.168.1.3:5000/api/ai/chat";
 
@@ -1755,131 +1755,7 @@ async function initChat(historyMessages: ChatMessage[] = []) {
 // ----------------------------------------------------------------------------------------------------
 
 
-
 // ... Image Generation Logic ...   old logic
-
-async function generateJewelryImage(
-  prompt: string,
-  mode?: string,
-  overrideImageContext?: { data: string; mimeType: string },
-  secondaryImages?: { data: string; mimeType: string }[]
-): Promise<{ success: boolean; imageUrl?: string; message?: string }> {
-  if (!ai) return { success: false, message: 'AI not initialized' };
-  showStatus(t('statusDesigning'), false);
-
-  try {
-    const model = 'gemini-3-pro-image-preview'; 
-    let contents: any;
-    let useImage = false;
-    let activeContext = lastUploadedUserImage;
-    if (overrideImageContext) activeContext = overrideImageContext;
-
-    if (mode === 'new_design') {
-        useImage = !!(activeContext && activeContext.data);
-    } else if (mode === 'edit_image') {
-        useImage = true;
-    } else {
-        useImage = !!(activeContext && activeContext.data);
-    }
-
-    const parts: any[] = [];
-    if (useImage && activeContext && activeContext.data && activeContext.data.length > 0) {
-      console.log('Editing mode: Using context image as reference.');
-      parts.push({ text: prompt });
-      parts.push({
-        inlineData: {
-          data: activeContext.data,
-          mimeType: activeContext.mimeType,
-        },
-      });
-      if (secondaryImages && secondaryImages.length > 0) {
-          secondaryImages.forEach(img => {
-              parts.push({
-                  inlineData: {
-                      data: img.data,
-                      mimeType: img.mimeType
-                  }
-              });
-          });
-      }
-      contents = { parts };
-    } else {
-      console.log('Generation mode: Text to Image.');
-      contents = {
-        parts: [{ text: prompt }],
-      };
-    }
-
-    const response = await ai.models.generateContent({
-      model,
-      contents,
-      config: {
-          imageConfig: {
-              aspectRatio: '1:1',
-              imageSize: '1K'
-          }
-      },
-    });
-
-    showStatus('', false);
-
-    if (response.candidates && response.candidates[0].content && response.candidates[0].content.parts) {
-      for (const part of response.candidates[0].content.parts) {
-        if (part.inlineData) {
-          const base64Str = part.inlineData.data;
-          const mimeType = part.inlineData.mimeType || 'image/png';
-          return {
-            success: true,
-            imageUrl: `data:${mimeType};base64,${base64Str}`,
-          };
-        }
-      }
-    }
-    if (response.candidates && response.candidates[0].finishReason) {
-         return { success: false, message: `Generation stopped: ${response.candidates[0].finishReason}` };
-    }
-    return { success: false, message: 'No image generated in response.' };
-
-  } catch (e: any) {
-    console.error('Image generation error:', e);
-    reportErrorToAdmin(e, 'Image Generation');
-    let msg = getUserFriendlyErrorMessage(e);
-    return { success: false, message: msg };
-  }
-}
-
-
-
-
-
-// const IMAGE_URL = "http://192.168.1.3:5000/api/ai/image";
-
-// // helper: POST to your backend (same style as chat)
-// async function postImage(payload: any) {
-//   const res = await fetch(IMAGE_URL, {
-//     method: "POST",
-//     headers: { "Content-Type": "application/json" },
-//     body: JSON.stringify(payload),
-//   });
-
-//   const json = await res.json().catch(() => ({}));
-
-//   // handle HTTP errors + {success:false}
-//   if (!res.ok || json?.success === false) {
-//     throw new Error(
-//       json?.error?.message || json?.message || "Image API request failed"
-//     );
-//   }
-
-//   return json?.data ?? json;
-// }
-
-// // helper: if base64 is data-uri, strip it
-// function toRawBase64(input: string) {
-//   if (!input) return "";
-//   const parts = input.split(",");
-//   return (parts.length > 1 ? parts[1] : parts[0]).trim();
-// }
 
 // async function generateJewelryImage(
 //   prompt: string,
@@ -1887,123 +1763,246 @@ async function generateJewelryImage(
 //   overrideImageContext?: { data: string; mimeType: string },
 //   secondaryImages?: { data: string; mimeType: string }[]
 // ): Promise<{ success: boolean; imageUrl?: string; message?: string }> {
-//   showStatus(t("statusDesigning"), false);
+//   if (!ai) return { success: false, message: 'AI not initialized' };
+//   showStatus(t('statusDesigning'), false);
 
 //   try {
-//     const model = "gemini-3-pro-image-preview";
-
+//     const model = 'gemini-3-pro-image-preview'; 
 //     let contents: any;
 //     let useImage = false;
-
 //     let activeContext = lastUploadedUserImage;
 //     if (overrideImageContext) activeContext = overrideImageContext;
 
-//     if (mode === "new_design") {
-//       useImage = !!(activeContext && activeContext.data);
-//     } else if (mode === "edit_image") {
-//       useImage = true;
+//     if (mode === 'new_design') {
+//         useImage = !!(activeContext && activeContext.data);
+//     } else if (mode === 'edit_image') {
+//         useImage = true;
 //     } else {
-//       useImage = !!(activeContext && activeContext.data);
+//         useImage = !!(activeContext && activeContext.data);
 //     }
 
 //     const parts: any[] = [];
-
 //     if (useImage && activeContext && activeContext.data && activeContext.data.length > 0) {
-//       console.log("Editing mode: Using context image as reference.");
-
-//       // ✅ SAME LOGIC: text + inlineData images
+//       console.log('Editing mode: Using context image as reference.');
 //       parts.push({ text: prompt });
 //       parts.push({
 //         inlineData: {
-//           data: toRawBase64(activeContext.data), // normalize
+//           data: activeContext.data,
 //           mimeType: activeContext.mimeType,
 //         },
 //       });
-
 //       if (secondaryImages && secondaryImages.length > 0) {
-//         secondaryImages.forEach((img) => {
-//           parts.push({
-//             inlineData: {
-//               data: toRawBase64(img.data), // normalize
-//               mimeType: img.mimeType,
-//             },
+//           secondaryImages.forEach(img => {
+//               parts.push({
+//                   inlineData: {
+//                       data: img.data,
+//                       mimeType: img.mimeType
+//                   }
+//               });
 //           });
-//         });
 //       }
-
 //       contents = { parts };
 //     } else {
-//       console.log("Generation mode: Text to Image.");
-//       contents = { parts: [{ text: prompt }] };
+//       console.log('Generation mode: Text to Image.');
+//       contents = {
+//         parts: [{ text: prompt }],
+//       };
 //     }
 
-//     // ✅ SAME payload shape as SDK generateContent()
-//     const payload = {
+//     const response = await ai.models.generateContent({
 //       model,
 //       contents,
 //       config: {
-//         imageConfig: {
-//           aspectRatio: "1:1",
-//           imageSize: "1K",
-//         },
+//           imageConfig: {
+//               aspectRatio: '1:1',
+//               imageSize: '1K'
+//           }
 //       },
-//     };
+//     });
 
-//     // ✅ URL call (SDK removed)
-//     const response = await postImage(payload);
+//     showStatus('', false);
 
-//     showStatus("", false);
-
-//     /**
-//      * Backend response can vary, so normalize:
-//      * - Some backends return { candidates: [...] } (Gemini raw)
-//      * - Some return { image } or { imageUrl }
-//      */
-//     // 1) If backend returns Gemini raw response (candidates->parts->inlineData)
-//     if (response?.candidates?.[0]?.content?.parts?.length) {
+//     if (response.candidates && response.candidates[0].content && response.candidates[0].content.parts) {
 //       for (const part of response.candidates[0].content.parts) {
-//         if (part?.inlineData?.data) {
+//         if (part.inlineData) {
 //           const base64Str = part.inlineData.data;
-//           const mimeType = part.inlineData.mimeType || "image/png";
+//           const mimeType = part.inlineData.mimeType || 'image/png';
 //           return {
 //             success: true,
 //             imageUrl: `data:${mimeType};base64,${base64Str}`,
 //           };
 //         }
 //       }
-
-//       if (response?.candidates?.[0]?.finishReason) {
-//         return {
-//           success: false,
-//           message: `Generation stopped: ${response.candidates[0].finishReason}`,
-//         };
-//       }
 //     }
-
-//     // 2) If backend returns direct image base64 or data-uri
-//     const img =
-//       response?.imageUrl ||
-//       response?.image ||
-//       response?.data?.imageUrl ||
-//       response?.data?.image ||
-//       null;
-
-//     if (img) {
-//       if (typeof img === "string" && img.startsWith("data:")) {
-//         return { success: true, imageUrl: img };
-//       }
-//       // assume raw base64
-//       return { success: true, imageUrl: `data:image/png;base64,${toRawBase64(img)}` };
+//     if (response.candidates && response.candidates[0].finishReason) {
+//          return { success: false, message: `Generation stopped: ${response.candidates[0].finishReason}` };
 //     }
+//     return { success: false, message: 'No image generated in response.' };
 
-//     return { success: false, message: "No image generated in response." };
 //   } catch (e: any) {
-//     console.error("Image generation error:", e);
-//     reportErrorToAdmin(e, "Image Generation");
-//     const msg = getUserFriendlyErrorMessage(e);
+//     console.error('Image generation error:', e);
+//     reportErrorToAdmin(e, 'Image Generation');
+//     let msg = getUserFriendlyErrorMessage(e);
 //     return { success: false, message: msg };
 //   }
 // }
+
+
+
+
+
+const IMAGE_URL = "http://192.168.1.3:5000/api/ai/image";
+
+// helper: POST to your backend (same style as chat)
+async function postImage(payload: any) {
+  const res = await fetch(IMAGE_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  const json = await res.json().catch(() => ({}));
+
+  // handle HTTP errors + {success:false}
+  if (!res.ok || json?.success === false) {
+    throw new Error(
+      json?.error?.message || json?.message || "Image API request failed"
+    );
+  }
+
+  return json?.data ?? json;
+}
+
+// helper: if base64 is data-uri, strip it
+function toRawBase64(input: string) {
+  if (!input) return "";
+  const parts = input.split(",");
+  return (parts.length > 1 ? parts[1] : parts[0]).trim();
+}
+
+async function generateJewelryImage(
+  prompt: string,
+  mode?: string,
+  overrideImageContext?: { data: string; mimeType: string },
+  secondaryImages?: { data: string; mimeType: string }[]
+): Promise<{ success: boolean; imageUrl?: string; message?: string }> {
+  showStatus(t("statusDesigning"), false);
+
+  try {
+    const model = "gemini-3-pro-image-preview";
+
+    let contents: any;
+    let useImage = false;
+
+    let activeContext = lastUploadedUserImage;
+    if (overrideImageContext) activeContext = overrideImageContext;
+
+    if (mode === "new_design") {
+      useImage = !!(activeContext && activeContext.data);
+    } else if (mode === "edit_image") {
+      useImage = true;
+    } else {
+      useImage = !!(activeContext && activeContext.data);
+    }
+
+    const parts: any[] = [];
+
+    if (useImage && activeContext && activeContext.data && activeContext.data.length > 0) {
+      console.log("Editing mode: Using context image as reference.");
+
+      // ✅ SAME LOGIC: text + inlineData images
+      parts.push({ text: prompt });
+      parts.push({
+        inlineData: {
+          data: toRawBase64(activeContext.data), // normalize
+          mimeType: activeContext.mimeType,
+        },
+      });
+
+      if (secondaryImages && secondaryImages.length > 0) {
+        secondaryImages.forEach((img) => {
+          parts.push({
+            inlineData: {
+              data: toRawBase64(img.data), // normalize
+              mimeType: img.mimeType,
+            },
+          });
+        });
+      }
+
+      contents = { parts };
+    } else {
+      console.log("Generation mode: Text to Image.");
+      contents = { parts: [{ text: prompt }] };
+    }
+
+    // ✅ SAME payload shape as SDK generateContent()
+    const payload = {
+      model,
+      contents,
+      config: {
+        imageConfig: {
+          aspectRatio: "1:1",
+          imageSize: "1K",
+        },
+      },
+    };
+
+    // ✅ URL call (SDK removed)
+    const response = await postImage(payload);
+
+    showStatus("", false);
+
+    /**
+     * Backend response can vary, so normalize:
+     * - Some backends return { candidates: [...] } (Gemini raw)
+     * - Some return { image } or { imageUrl }
+     */
+    // 1) If backend returns Gemini raw response (candidates->parts->inlineData)
+    if (response?.candidates?.[0]?.content?.parts?.length) {
+      for (const part of response.candidates[0].content.parts) {
+        if (part?.inlineData?.data) {
+          const base64Str = part.inlineData.data;
+          const mimeType = part.inlineData.mimeType || "image/png";
+          return {
+            success: true,
+            imageUrl: `data:${mimeType};base64,${base64Str}`,
+          };
+        }
+      }
+
+      if (response?.candidates?.[0]?.finishReason) {
+        return {
+          success: false,
+          message: `Generation stopped: ${response.candidates[0].finishReason}`,
+        };
+      }
+    }
+
+    // 2) If backend returns direct image base64 or data-uri
+    const img =
+      response?.imageUrl ||
+      response?.image ||
+      response?.data?.imageUrl ||
+      response?.data?.image ||
+      null;
+
+    if (img) {
+      if (typeof img === "string" && img.startsWith("data:")) {
+        return { success: true, imageUrl: img };
+      }
+      // assume raw base64
+      return { success: true, imageUrl: `data:image/png;base64,${toRawBase64(img)}` };
+    }
+
+    return { success: false, message: "No image generated in response." };
+  } catch (e: any) {
+    console.error("Image generation error:", e);
+    reportErrorToAdmin(e, "Image Generation");
+    const msg = getUserFriendlyErrorMessage(e);
+    return { success: false, message: msg };
+  }
+}
 
 
 
